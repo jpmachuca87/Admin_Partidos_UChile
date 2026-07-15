@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Partidos - U. de Chile</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #C41E3A, #002D62);
+            color: white; padding: 25px; border-radius: 15px;
+            margin-bottom: 25px; display: flex; justify-content: space-between;
+            align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .header h1 { font-size: 28px; }
+        .categoria-selector { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+        .categoria-btn {
+            padding: 10px 20px; border: 2px solid #002D62; background: white;
+            color: #002D62; border-radius: 8px; cursor: pointer; font-weight: bold;
+        }
+        .categoria-btn.active { background: #002D62; color: white; }
+        .nav-tabs {
+            display: flex; gap: 10px; margin-bottom: 25px;
+            background: white; padding: 10px; border-radius: 10px;
+        }
+        .tab-btn {
+            padding: 12px 25px; background: transparent; border: none;
+            color: #666; cursor: pointer; font-weight: bold; font-size: 16px;
+        }
+        .tab-btn.active { background: #002D62; color: white; border-radius: 8px; }
+        .tab-content { display: none; background: white; padding: 30px; border-radius: 15px; }
+        .tab-content.active { display: block; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #002D62; font-size: 14px; text-transform: uppercase; }
+        input, select { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 15px; }
+        .btn {
+            padding: 12px 25px; border: none; border-radius: 8px; cursor: pointer;
+            font-weight: bold; font-size: 15px; margin: 5px;
+        }
+        .btn-primary { background: #002D62; color: white; }
+        .btn-danger { background: #C41E3A; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-info { background: #17a2b8; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 25px; }
+        th { background: #002D62; color: white; padding: 15px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        .login-form {
+            max-width: 450px; margin: 100px auto; background: white;
+            padding: 40px; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .alert { padding: 12px; border-radius: 8px; margin: 15px 0; }
+        .alert-error { background: #f8d7da; color: #721c24; }
+        .badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; }
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .categoria-actual { background: #002D62; color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px; margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <div id="login-screen" class="login-form">
+        <h2>Panel Administrativo</h2>
+        <div class="form-group">
+            <label>🔒 Contraseña:</label>
+            <input type="password" id="password" placeholder="Ingrese la contraseña">
+        </div>
+        <button class="btn btn-primary" onclick="login()" style="width:100%;">Ingresar</button>
+        <div id="login-error" class="alert alert-error" style="display:none;"></div>
+    </div>
+
+    <div id="admin-panel" style="display:none;">
+        <div class="container">
+            <div class="header">
+                <h1>🏆 Panel de Control - Partidos U. de Chile</h1>
+                <button class="btn btn-danger" onclick="logout()">Cerrar Sesión</button>
+            </div>
+
+            <div class="categoria-selector">
+                <span style="font-weight:bold; color:white;">Categoría:</span>
+                <button class="categoria-btn active" id="cat-masculino" onclick="cambiarCategoria('masculino')">⚽ Masculino</button>
+                <button class="categoria-btn" id="cat-femenino" onclick="cambiarCategoria('femenino')">⚽ Femenino</button>
+            </div>
+
+            <div class="nav-tabs">
+                <button class="tab-btn active" onclick="showTab('partidos')">📅 Partidos</button>
+                <button class="tab-btn" onclick="showTab('equipos')">⚽ Equipos (cargados automáticamente)</button>
+                <button class="tab-btn" onclick="showTab('estadios')">🏟️ Estadios (cargados automáticamente)</button>
+            </div>
+
+            <!-- TAB PARTIDOS -->
+            <div id="tab-partidos" class="tab-content active">
+                <h2>📅 Gestión de Partidos <span class="categoria-actual" id="cat-label-partidos"></span></h2>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>🏆 Campeonato:</label>
+                        <select id="campeonato-partido">
+                            <option value="">Seleccionar...</option>
+                            <option>Copa de la Liga 2026</option>
+                            <option>Copa Chile 2026</option>
+                            <option>Copa Sudamericana 2026</option>
+                            <option>Liga Femenina 2026</option>
+                            <option>Copa Libertadores de América 2026</option>
+                            <option>Copa de la Liga 2027</option>
+                            <option>Copa Chile 2027</option>
+                            <option>Copa Sudamericana 2027</option>
+                            <option>Liga Femenina 2027</option>
+                            <option>Copa Libertadores de América 2027</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>📅 Fecha:</label><input type="date" id="fecha-partido"></div>
+                    <div class="form-group"><label>🏠 Local:</label><select id="local-partido" onchange="autocompletarEstadio()"></select></div>
+                    <div class="form-group"><label>✈️ Visitante:</label><select id="visitante-partido"></select></div>
+                    <div class="form-group"><label>🏟️ Estadio:</label><select id="estadio-partido"><option value="por_definir">📍 Por definir</option></select></div>
+                    <div class="form-group"><label>📊 Estado:</label><select id="estado-partido" onchange="toggleGoles()"><option value="proximo">📅 Próximo</option><option value="jugado">✅ Jugado</option></select></div>
+                </div>
+                <div id="goles-container" style="display:none;">
+                    <div class="form-grid">
+                        <div class="form-group"><label>⚽ Goles Local:</label><input type="number" id="goles-local" min="0" value="0"></div>
+                        <div class="form-group"><label>⚽ Goles Visitante:</label><input type="number" id="goles-visitante" min="0" value="0"></div>
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="guardarPartido()">💾 Guardar Partido</button>
+                <h3>Partidos Registrados</h3>
+                <table id="tabla-partidos"><thead><tr><th>Campeonato</th><th>Fecha</th><th>Local</th><th>Visitante</th><th>Estadio</th><th>Resultado</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <!-- TAB EQUIPOS (solo consulta) -->
+            <div id="tab-equipos" class="tab-content">
+                <h2>⚽ Equipos Precargados <span class="categoria-actual" id="cat-label-equipos"></span></h2>
+                <p style="margin-bottom: 15px; color: #555;">Estos equipos y sus logos están definidos automáticamente. No es necesario agregar nuevos.</p>
+                <table id="tabla-equipos"><thead><tr><th>Logo</th><th>Nombre</th><th>País</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <!-- TAB ESTADIOS (solo consulta) -->
+            <div id="tab-estadios" class="tab-content">
+                <h2>🏟️ Estadios Precargados</h2>
+                <p style="margin-bottom: 15px; color: #555;">Estos estadios están asociados a los equipos según la categoría. No es necesario agregar nuevos.</p>
+                <table id="tabla-estadios"><thead><tr><th>Nombre</th></tr></thead><tbody></tbody></table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ⚙️ CONFIGURACIÓN
+        const ADMIN_PASSWORD = 'udechile2025';
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxDAD43FhmGoo40f9cOPClc5Dz-qD6m7xFT2O58cfk3h7_BLfST1MQT6Sf-FNCF4_FLQg/exec';
+        const JSON_URL = 'https://spreadsheets.google.com/feeds/list/1RkM5Qs1d4ja24CVgVlLzB6bzxSmZxw_--iNz1CSoZ9k/Datos/public/values?alt=json';
+
+        // 📸 LOGOS Y EQUIPOS PREDEFINIDOS (masculino y femenino)
+        const EQUIPOS_MASCULINO = [
+            { nombre: "Audax Italiano", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/audax-italiano.png" },
+            { nombre: "Cobresal", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/cobresal.png" },
+            { nombre: "Colo-Colo", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/colo-colo.png" },
+            { nombre: "Coquimbo Unido", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/coquimbo-unido.png" },
+            { nombre: "Deportes Concepción", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/deportes-concepcion.png" },
+            { nombre: "Deportes La Serena", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/la-serena.png" },
+            { nombre: "Everton", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/everton.png" },
+            { nombre: "Huachipato", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/huachipato.png" },
+            { nombre: "Deportes Limache", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/deportes-limache.png" },
+            { nombre: "Ñublense", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/nublense.png" },
+            { nombre: "O'Higgins", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/ohiggins.png" },
+            { nombre: "Palestino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/palestino.png" },
+            { nombre: "Unión La Calera", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/union-la-calera.png" },
+            { nombre: "Universidad Católica", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-catolica.png" },
+            { nombre: "Universidad de Chile", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-de-chile.png" },
+            { nombre: "Universidad de Concepción", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-de-concepcion.png" }
+        ];
+
+        const EQUIPOS_FEMENINO = [
+            { nombre: "Colo-Colo Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/colo-colo.png" },
+            { nombre: "Coquimbo Unido Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/coquimbo-unido.png" },
+            { nombre: "Deportes Iquique Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Deportes-Iquique.png" },
+            { nombre: "Deportes Recoleta Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Deportes-Recoleta.png" },
+            { nombre: "Deportes Temuco Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Deportes-Temuco.png" },
+            { nombre: "Huachipato Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/huachipato.png" },
+            { nombre: "Magallanes Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Magallanes.png" },
+            { nombre: "Palestino Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/palestino.png" },
+            { nombre: "Santiago Wanderers Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Wanderers.png" },
+            { nombre: "U. de Concepción Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-de-concepcion.png" },
+            { nombre: "Universidad Católica Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-catolica.png" },
+            { nombre: "Universidad de Chile Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/Chile/universidad-de-chile.png" },
+            { nombre: "Unión Española Femenino", logo: "https://static.emol.cl/emol50/especiales/img/recursos/logos/futbol/singles_400x400/chile/Union-Espanola.png" }
+        ];
+
+        // 🏟️ MAPA DE ESTADIOS POR EQUIPO (masculino y femenino)
+        const ESTADIOS_POR_EQUIPO = {
+            masculino: {
+                "Universidad de Chile": ["Estadio Nacional"],
+                "Audax Italiano": ["Estadio Bicentenario de La Florida"],
+                "Deportes Limache": ["Estadio Lucio Fariña Fernández"],
+                "Colo-Colo": ["Estadio Monumental"],
+                "Cobresal": ["Estadio El Cobre"],
+                "Huachipato": ["Estadio Huachipato-CAP Acero"],
+                "Coquimbo Unido": ["Estadio Municipal Francisco Sánchez Rumoroso"],
+                "Deportes La Serena": ["Estadio La Portada"],
+                "Universidad Católica": ["Estadio Claro Arena"],
+                "Palestino": ["Estadio Municipal de La Cisterna"],
+                "Ñublense": ["Estadio Bicentenario Municipal Nelson Oyarzún"],
+                "Everton": ["Estadio Sausalito"],
+                "Unión La Calera": ["Estadio Municipal Nicolás Chahuán Nazar"],
+                "O'Higgins": ["Estadio El Teniente"]
+            },
+            femenino: {
+                "Colo-Colo Femenino": ["Estadio Monumental"],
+                "Coquimbo Unido Femenino": ["Complejo Las Rosas", "Estadio Municipal Francisco Sánchez Rumoroso"],
+                "Deportes Iquique Femenino": ["Complejo Cesare Rossi"],
+                "Deportes Recoleta Femenino": ["Estadio Municipal de La Pintana", "Estadio Municipal de Recoleta"],
+                "Deportes Temuco Femenino": ["Estadio Bicentenario Germán Becker"],
+                "Huachipato Femenino": ["Estadio Huachipato-CAP Acero", "Estadio El Morro"],
+                "Magallanes Femenino": ["Estadio Bernardo O'Higgins"],
+                "Palestino Femenino": ["Estadio Municipal de La Cisterna"],
+                "Santiago Wanderers Femenino": ["Estadio O'Higgins"],
+                "U. de Concepción Femenino": ["Estadio Ester Roa Rebolledo", "Estadio El Morro", "Estadio Universidad de Concepción"],
+                "Universidad Católica Femenino": ["Estadio Claro Arena"],
+                "Universidad de Chile Femenino": ["Estadio Santiago Bueras", "Estadio Nacional", "Estadio Bicentenario de La Florida"],
+                "Unión Española Femenino": ["Estadio Santa Laura"]
+            }
+        };
+
+        // 📦 Variables globales
+        let equipos = [];
+        let estadios = [];
+        let partidos = [];
+        let categoriaActual = 'masculino';
+
+        // 🔄 Inicializar datos precargados
+        function inicializarDatos() {
+            equipos = [];
+            let idCounter = 1;
+            EQUIPOS_MASCULINO.forEach(eq => {
+                equipos.push({ id: idCounter++, nombre: eq.nombre, pais: 'Chile', logo: eq.logo, categoria: 'masculino' });
+            });
+            EQUIPOS_FEMENINO.forEach(eq => {
+                equipos.push({ id: idCounter++, nombre: eq.nombre, pais: 'Chile', logo: eq.logo, categoria: 'femenino' });
+            });
+
+            const setEstadios = new Set();
+            Object.values(ESTADIOS_POR_EQUIPO.masculino).forEach(arr => arr.forEach(e => setEstadios.add(e)));
+            Object.values(ESTADIOS_POR_EQUIPO.femenino).forEach(arr => arr.forEach(e => setEstadios.add(e)));
+            estadios = Array.from(setEstadios).map((nombre, index) => ({ id: index + 1, nombre }));
+        }
+
+        // 📥 Cargar partidos desde Google Sheets (solo partidos)
+        async function cargarPartidosDesdeSheets() {
+            try {
+                const resp = await fetch(JSON_URL);
+                const json = await resp.json();
+                const entries = json.feed.entry;
+                partidos = [];
+                entries.forEach(e => {
+                    if (e.gsx$tipo.$t === 'partido') {
+                        partidos.push({
+                            id: parseInt(e.gsx$id.$t),
+                            campeonato: e.gsx$campeonato?.$t || '',
+                            fecha: e.gsx$fecha.$t,
+                            local: e.gsx$local.$t,
+                            visitante: e.gsx$visitante.$t,
+                            logoLocal: e.gsx$logolocal.$t,
+                            logoVisitante: e.gsx$logovisitante.$t,
+                            estadio: e.gsx$estadio.$t,
+                            golesLocal: e.gsx$goleslocal.$t ? parseInt(e.gsx$goleslocal.$t) : null,
+                            golesVisitante: e.gsx$golesvisitante.$t ? parseInt(e.gsx$golesvisitante.$t) : null,
+                            estado: e.gsx$estado.$t,
+                            categoria: e.gsx$categoria.$t
+                        });
+                    }
+                });
+                aplicarCategoria();
+            } catch (error) {
+                console.error('Error al cargar partidos:', error);
+                partidos = [];
+                aplicarCategoria();
+            }
+        }
+
+        // 🔐 LOGIN
+        async function login() {
+            if (document.getElementById('password').value === ADMIN_PASSWORD) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('admin-panel').style.display = 'block';
+                inicializarDatos();
+                await sincronizarDatosIniciales();
+                await cargarPartidosDesdeSheets();
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+                document.getElementById('login-error').textContent = '❌ Contraseña incorrecta';
+            }
+        }
+
+        function logout() {
+            document.getElementById('login-screen').style.display = 'block';
+            document.getElementById('admin-panel').style.display = 'none';
+            document.getElementById('password').value = '';
+        }
+
+        // 🔄 Sincronizar equipos y estadios precargados con Google Sheets
+        async function sincronizarDatosIniciales() {
+            const datos = { equipos, estadios, partidos };
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(datos)
+                });
+            } catch (e) {
+                console.error('Error al sincronizar datos iniciales:', e);
+            }
+        }
+
+        // 🔄 CAMBIAR CATEGORÍA
+        function cambiarCategoria(cat) {
+            categoriaActual = cat;
+            document.getElementById('cat-masculino').classList.toggle('active', cat === 'masculino');
+            document.getElementById('cat-femenino').classList.toggle('active', cat === 'femenino');
+            document.getElementById('cat-label-partidos').textContent = cat === 'masculino' ? 'Masculino' : 'Femenino';
+            document.getElementById('cat-label-equipos').textContent = cat === 'masculino' ? 'Masculino' : 'Femenino';
+            aplicarCategoria();
+        }
+
+        function aplicarCategoria() {
+            const eqFiltrados = equipos.filter(e => e.categoria === categoriaActual);
+            const paFiltrados = partidos.filter(p => p.categoria === categoriaActual);
+            actualizarSelects(eqFiltrados);
+            actualizarTablas(eqFiltrados, paFiltrados);
+            llenarEstadiosDropdown();
+        }
+
+        function showTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            event.target.classList.add('active');
+            aplicarCategoria();
+        }
+
+        // 🔄 Sincronizar partidos con Google Sheets
+        async function sincronizarPartidos() {
+            const datos = { equipos, estadios, partidos };
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(datos)
+                });
+                await cargarPartidosDesdeSheets();
+            } catch (e) {
+                alert('Error al guardar el partido. Revisa la conexión con Google Sheets.');
+            }
+        }
+
+        // 💾 CRUD PARTIDOS (con campeonato)
+        function guardarPartido() {
+            const campeonato = document.getElementById('campeonato-partido').value;
+            const fecha = document.getElementById('fecha-partido').value;
+            const localId = document.getElementById('local-partido').value;
+            const visitanteId = document.getElementById('visitante-partido').value;
+            const estadio = document.getElementById('estadio-partido').value;
+            const estado = document.getElementById('estado-partido').value;
+            const golesLocal = document.getElementById('goles-local').value || 0;
+            const golesVisitante = document.getElementById('goles-visitante').value || 0;
+            if (!campeonato || !fecha || !localId || !visitanteId) { alert('⚠️ Campeonato, fecha y equipos obligatorios'); return; }
+            if (localId === visitanteId) { alert('⚠️ Local y visitante no pueden ser iguales'); return; }
+            const local = equipos.find(e => e.id == localId);
+            const visitante = equipos.find(e => e.id == visitanteId);
+            const nuevoId = Date.now();
+            partidos.push({
+                id: nuevoId,
+                campeonato,
+                fecha,
+                local: local.nombre,
+                visitante: visitante.nombre,
+                logoLocal: local.logo || '',
+                logoVisitante: visitante.logo || '',
+                estadio: estadio || 'Por definir',
+                golesLocal: estado === 'jugado' ? parseInt(golesLocal) : null,
+                golesVisitante: estado === 'jugado' ? parseInt(golesVisitante) : null,
+                estado,
+                categoria: categoriaActual
+            });
+            sincronizarPartidos();
+            document.getElementById('campeonato-partido').value = '';
+            document.getElementById('fecha-partido').value = '';
+            document.getElementById('goles-local').value = '0';
+            document.getElementById('goles-visitante').value = '0';
+            document.getElementById('estado-partido').value = 'proximo';
+            toggleGoles();
+        }
+
+        function eliminarPartido(id) {
+            if (confirm('¿Eliminar este partido?')) {
+                partidos = partidos.filter(p => p.id !== id);
+                sincronizarPartidos();
+            }
+        }
+
+        function toggleGoles() {
+            document.getElementById('goles-container').style.display = 
+                document.getElementById('estado-partido').value === 'jugado' ? 'block' : 'none';
+        }
+
+        // 🔄 Autocompletar estadio al seleccionar equipo local
+        function autocompletarEstadio() {
+            const localId = document.getElementById('local-partido').value;
+            if (!localId) return;
+            const local = equipos.find(e => e.id == localId);
+            if (!local) return;
+            const nombreEquipo = local.nombre;
+            const mapaEstadios = ESTADIOS_POR_EQUIPO[categoriaActual];
+            if (mapaEstadios && mapaEstadios[nombreEquipo]) {
+                const opciones = mapaEstadios[nombreEquipo];
+                document.getElementById('estadio-partido').value = opciones[0];
+            }
+        }
+
+        function llenarEstadiosDropdown() {
+            const estadioSel = document.getElementById('estadio-partido');
+            estadioSel.innerHTML = '<option value="por_definir">📍 Por definir</option>';
+            estadios.forEach(e => {
+                estadioSel.innerHTML += `<option value="${e.nombre}">${e.nombre}</option>`;
+            });
+        }
+
+        // 🔄 ACTUALIZAR SELECTS Y TABLAS
+        function actualizarSelects(equiposFiltrados) {
+            const localSel = document.getElementById('local-partido');
+            const visSel = document.getElementById('visitante-partido');
+            localSel.innerHTML = '<option value="">Seleccionar...</option>';
+            visSel.innerHTML = '<option value="">Seleccionar...</option>';
+            equiposFiltrados.sort((a,b)=> a.nombre.localeCompare(b.nombre)).forEach(e => {
+                localSel.innerHTML += `<option value="${e.id}">${e.nombre}</option>`;
+                visSel.innerHTML += `<option value="${e.id}">${e.nombre}</option>`;
+            });
+        }
+
+        function actualizarTablas(equiposFiltrados, partidosFiltrados) {
+            document.querySelector('#tabla-equipos tbody').innerHTML = equiposFiltrados.sort((a,b)=> a.nombre.localeCompare(b.nombre)).map(e => `
+                <tr>
+                    <td><img src="${e.logo}" style="height:30px; width:30px; object-fit:contain;" onerror="this.style.display='none'"></td>
+                    <td>${e.nombre}</td>
+                    <td>${e.pais}</td>
+                </tr>`).join('');
+
+            document.querySelector('#tabla-estadios tbody').innerHTML = estadios.map(e => `
+                <tr>
+                    <td>${e.nombre}</td>
+                </tr>`).join('');
+
+            document.querySelector('#tabla-partidos tbody').innerHTML = partidosFiltrados.sort((a,b)=> new Date(b.fecha) - new Date(a.fecha)).map(p => {
+                const fecha = new Date(p.fecha).toLocaleDateString('es-CL', {day:'2-digit',month:'2-digit',year:'numeric'});
+                let resultado = 'Por jugar', badge = '<span class="badge badge-warning">📅 Próximo</span>';
+                if (p.estado === 'jugado') {
+                    resultado = `${p.golesLocal} - ${p.golesVisitante}`;
+                    badge = '<span class="badge badge-success">✅ Jugado</span>';
+                }
+                return `<tr>
+                    <td>${p.campeonato}</td>
+                    <td>${fecha}</td>
+                    <td>${p.logoLocal ? `<img src="${p.logoLocal}" style="height:20px; width:20px; object-fit:contain;"> ` : ''}${p.local}</td>
+                    <td>${p.logoVisitante ? `<img src="${p.logoVisitante}" style="height:20px; width:20px; object-fit:contain;"> ` : ''}${p.visitante}</td>
+                    <td>${p.estadio}</td>
+                    <td>${resultado}</td>
+                    <td>${badge}</td>
+                    <td><button class="btn btn-danger" onclick="eliminarPartido(${p.id})">🗑️</button></td>
+                </tr>`;
+            }).join('');
+        }
+
+        // ⚡ EVENTOS
+        document.getElementById('password').addEventListener('keypress', e => { if (e.key === 'Enter') login(); });
+    </script>
+</body>
+</html>
